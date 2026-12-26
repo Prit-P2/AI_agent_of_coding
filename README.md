@@ -2,6 +2,10 @@
 
 A Python project that downloads NSE daily market data, trains a CatBoost model per supported stock, predicts the next session's opening price, and can send results to Telegram.
 
+## Risk disclosure
+
+Predictions may be wrong and do not guarantee future results. This project is for informational and educational purposes only; it does not provide investment advice or a recommendation to buy or sell securities. Verify information independently and consult a qualified financial adviser before making investment decisions. Investing involves risk, including loss of capital. This disclosure does not guarantee legal protection or remove any obligations that may apply to you.
+
 ## Setup
 
 Use Python 3.10 or newer. From the project folder, create a virtual environment and install the pinned Python dependencies:
