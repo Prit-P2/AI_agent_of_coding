@@ -1,0 +1,25 @@
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+
+# Generated training and prediction artifacts
+models/
+catboost_info/
+stocks_history.csv
+stocks_open_predictions.csv
+todays_open_predictions.csv
+stock_data.json
+
+# Local editor and test artifacts
+.vscode/
+.pytest_cache/
+.coverage

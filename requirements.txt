@@ -1,0 +1,9 @@
+catboost==1.2.10
+langchain-core==1.4.8
+langchain-ollama==1.1.0
+langgraph==1.2.6
+numpy==2.3.5
+pandas==2.3.3
+pyTelegramBotAPI==4.38.0
+python-dotenv==1.2.2
+requests==2.34.2
