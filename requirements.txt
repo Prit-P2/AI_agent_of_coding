@@ -7,3 +7,4 @@ pandas==2.3.3
 pyTelegramBotAPI==4.38.0
 python-dotenv==1.2.2
 requests==2.34.2
+apscheduler==3.11.0

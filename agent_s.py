@@ -1,7 +1,9 @@
 """Interactive stock assistant using Ollama, NSE predictions, and Telegram."""
 import logging
+from zoneinfo import ZoneInfo
 from typing import Annotated, Sequence, TypedDict
 
+from apscheduler.schedulers.background import BackgroundScheduler
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, SystemMessage
 from langchain_core.tools import tool
 from langchain_ollama import ChatOllama
@@ -208,39 +210,79 @@ def handle_stock_prediction(user_text: str) -> str | None:
     return response
 
 
-def main() -> None:
-    messages: list[BaseMessage] = []
-    while True:
-        user_text = input("Enter: ").strip()
-        if user_text.lower() == "exit":
-            break
-        if not user_text:
-            continue
+def handle_greeting(user_text: str) -> str | None:
+    """Reply to common greetings without requiring the local model to be running."""
+    greeting = normalize_text(user_text).strip(" .,!?")
+    if greeting in {"hi", "hello", "hey", "good morning", "good afternoon", "good evening"}:
+        return "Hi! Ask me for a stock prediction, such as 'predict RELIANCE' or 'all stocks'."
+    return None
 
-        try:
-            direct_response = handle_stock_prediction(user_text)
-            if direct_response is not None:
-                print(direct_response)
-                messages.extend(
-                    [HumanMessage(content=user_text), AIMessage(content=direct_response)]
-                )
+
+def send_scheduled_all_stock_predictions() -> None:
+    """Send all supported stock opening predictions to Telegram."""
+    try:
+        response = handle_stock_prediction("all stocks")
+        logger.info("Scheduled all-stock prediction completed: %s", response)
+    except Exception:
+        logger.exception("Scheduled all-stock prediction failed")
+
+
+def main() -> None:
+    scheduler = BackgroundScheduler(timezone=ZoneInfo("Asia/Kolkata"))
+    scheduler.add_job(
+        send_scheduled_all_stock_predictions,
+        trigger="cron",
+        hour=15,
+        minute=45,
+        id="daily_all_stock_predictions",
+        replace_existing=True,
+        max_instances=1,
+        coalesce=True,
+    )
+    scheduler.start()
+    logger.info("Daily all-stock Telegram predictions scheduled for 3:45 PM IST.")
+
+    messages: list[BaseMessage] = []
+    try:
+        while True:
+            user_text = input("Enter: ").strip()
+            if user_text.lower() == "exit":
+                break
+            if not user_text:
                 continue
 
-            result = agent.invoke(
-                {"messages": [*messages, HumanMessage(content=user_text)]}
-            )
-            messages = list(result["messages"])
-            answer = messages[-1]
-            if isinstance(answer, AIMessage) and answer.content:
-                print(answer.content)
-            else:
-                print("The model returned no text. Try asking with a supported stock symbol.")
-        except (ValueError, RuntimeError, FileNotFoundError) as exc:
-            logger.warning("Request failed: %s", exc)
-            print(f"Request failed: {exc}")
-        except Exception as exc:
-            logger.exception("Unexpected assistant failure")
-            print(f"Unexpected error ({type(exc).__name__}): {exc}. See the log above.")
+            try:
+                direct_response = handle_stock_prediction(user_text)
+                if direct_response is None:
+                    direct_response = handle_greeting(user_text)
+                if direct_response is not None:
+                    print(direct_response)
+                    messages.extend(
+                        [HumanMessage(content=user_text), AIMessage(content=direct_response)]
+                    )
+                    continue
+
+                result = agent.invoke(
+                    {"messages": [*messages, HumanMessage(content=user_text)]}
+                )
+                messages = list(result["messages"])
+                answer = messages[-1]
+                if isinstance(answer, AIMessage) and answer.content:
+                    print(answer.content)
+                else:
+                    print("The model returned no text. Try asking with a supported stock symbol.")
+            except (ValueError, RuntimeError, FileNotFoundError) as exc:
+                logger.warning("Request failed: %s", exc)
+                print(f"Request failed: {exc}")
+            except Exception as exc:
+                if type(exc).__name__ == "ConnectError":
+                    logger.warning("Ollama is unavailable; start Ollama and retry.")
+                    print("The AI assistant is unavailable right now. Start Ollama, then try again.")
+                else:
+                    logger.exception("Unexpected assistant failure")
+                    print(f"Unexpected error ({type(exc).__name__}): {exc}. See the log above.")
+    finally:
+        scheduler.shutdown(wait=False)
 
 
 if __name__ == "__main__":
